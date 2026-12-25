@@ -1,0 +1,42 @@
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies and test
+        run: |
+          npm ci
+          npm test
+
+      - name: All checks passed
+        run: echo 'All checks passed!'
+
+      - name: Docker build and push
+        env:
+          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          docker build -t my-project:latest .
+
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+            docker tag my-project:latest "$DOCKER_USER/my-project:latest"
+            docker push "$DOCKER_USER/my-project:latest"
+          fi
